@@ -33,7 +33,17 @@ app = FastAPI(title="multiapp", lifespan=lifespan)
 for r in (events, reminders, notes, notebook, progress, chat, settings):
     app.include_router(r.router)
 
-app.mount("/static", StaticFiles(directory=STATIC), name="static")
+class NoCacheStatic(StaticFiles):
+    """Make the browser revalidate CSS/JS on every load (cheap: unchanged files get a 304),
+    so a new version of the UI never mixes with stale cached files."""
+
+    def file_response(self, *args, **kwargs):
+        resp = super().file_response(*args, **kwargs)
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+
+app.mount("/static", NoCacheStatic(directory=STATIC), name="static")
 
 
 @app.get("/", include_in_schema=False)
